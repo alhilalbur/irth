@@ -38,11 +38,16 @@
       displayStat("statBorrowed", ready ? borrowed : "—");
     }
 
+    function categoryIcon(name) {
+      const paths = name.includes('دينية') ? 'M3 5q5-2 9 2 4-4 9-2v14q-5-2-9 2-4-4-9-2z M12 7v14' : name.includes('تاريخ') ? 'M3 9 12 3l9 6z M5 11v7m7-7v7m7-7v7M3 21h18' : name.includes('حديثة') ? 'M5 3h11v18H5z M8 7h5m-5 4h5 M19 5v6m-3-3h6' : name.includes('روايات') ? 'M4 3h14v18H4z M8 3v18 M11 8h4m-4 4h4' : 'M3 4h5v16H3z M10 4h5v16h-5z M17 5l4-1 3 15-4 1z';
+      return `<svg class="category-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths}"/></svg>`;
+    }
     function renderCategories() {
       const grid = document.getElementById("categoryGrid");
       const cats = getCategories();
       grid.innerHTML = cats.map(c => `
         <button class="cat-btn ${activeCategory === c.name ? 'active' : ''}" data-category="${esc(c.name)}" onclick="selectCategory(this.dataset.category)">
+          ${categoryIcon(c.name)}
           <span class="cat-name">${esc(c.name)}</span>
           <span class="cat-count">${c.count}</span>
         </button>
@@ -349,9 +354,15 @@
 
     function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
     function url(v) { try { const u = new URL(v); return u.protocol === 'https:' ? u.href : ''; } catch (_) { return ''; } }
+    function setConnection(state, label, detail) {
+      const status = document.getElementById('syncStatus');
+      status.className = state; status.textContent = label; status.title = detail;
+      document.getElementById('syncDetails').textContent = detail;
+    }
     async function syncLibrary() {
       if (syncing || (ready && Date.now()-lastSync<45000)) return;
       syncing = true;
+      if (!ready) setConnection("pending", "جارٍ الاتصال", "جارٍ الاتصال بسجل المكتبة…");
       const version = mutationVersion;
       const before = JSON.stringify([BOOKS_DATA,borrowedMap,remoteCategories,ready]);
       const controller = new AbortController();
@@ -374,11 +385,10 @@
         if (settings.tagline != null) document.querySelector('.hero .tagline').textContent = settings.tagline;
         const poem = document.getElementById('libraryPoem'); if(!data.unchanged){poem.textContent = settings.poem || ''; poem.hidden = !settings.poem;}
         ready = true;
-        const status=document.getElementById('syncStatus');status.classList.add('connected');status.textContent='متصل بسجل المكتبة';const stamp=document.createElement('small');stamp.textContent='آخر تحديث: '+new Date().toLocaleTimeString('ar-OM');status.appendChild(stamp);
+        setConnection('connected', 'متصل', 'آخر تحديث: '+new Date(lastSync).toLocaleTimeString('ar-OM', {timeZone:'Asia/Muscat'}));
       } catch (_) {
         ready = false;
-        document.getElementById('syncStatus').classList.remove('connected');
-        document.getElementById('syncStatus').textContent = 'تعذر الاتصال بالسجل؛ التصفح متاح والتسجيل متوقف مؤقتاً.';
+        setConnection('offline', 'غير متصل', 'تعذر الاتصال بالسجل؛ التصفح متاح والتسجيل متوقف مؤقتاً.' + (lastSync ? ' آخر تحديث ناجح: '+new Date(lastSync).toLocaleTimeString('ar-OM', {timeZone:'Asia/Muscat'}) : ''));
       } finally { clearTimeout(timer); syncing = false; if(before !== JSON.stringify([BOOKS_DATA,borrowedMap,remoteCategories,ready])) {updateStats(); renderCategories(); renderBooks();} if(version !== mutationVersion) {lastSync=0; void syncLibrary();} }
     }
 
