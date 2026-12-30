@@ -11,7 +11,7 @@
     let lastSync=0, catalogVersion="";
 
     function getCategories() {
-      const order = remoteCategories || ["الكتب الثقافية", "الكتب الدينية", "القصص والروايات", "كتب التاريخ", "الكتب الحديثة"];
+      const order = ["الكتب الثقافية", "الكتب الدينية", "القصص والروايات", "كتب التاريخ", "الكتب الحديثة", "حصريات", ...(remoteCategories || [])];
       const counts = {};
       BOOKS_DATA.forEach(b => {
         counts[b.category] = (counts[b.category] || 0) + 1;
@@ -38,18 +38,13 @@
       displayStat("statBorrowed", ready ? borrowed : "—");
     }
 
-    function categoryIcon(name) {
-      const paths = name.includes('دينية') ? 'M3 5q5-2 9 2 4-4 9-2v14q-5-2-9 2-4-4-9-2z M12 7v14' : name.includes('تاريخ') ? 'M3 9 12 3l9 6z M5 11v7m7-7v7m7-7v7M3 21h18' : name.includes('حديثة') ? 'M5 3h11v18H5z M8 7h5m-5 4h5 M19 5v6m-3-3h6' : name.includes('روايات') ? 'M4 3h14v18H4z M8 3v18 M11 8h4m-4 4h4' : 'M3 4h5v16H3z M10 4h5v16h-5z M17 5l4-1 3 15-4 1z';
-      return `<svg class="category-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths}"/></svg>`;
-    }
     function renderCategories() {
       const grid = document.getElementById("categoryGrid");
-      const cats = getCategories();
-      grid.innerHTML = cats.map(c => `
-        <button class="cat-btn ${activeCategory === c.name ? 'active' : ''}" data-category="${esc(c.name)}" onclick="selectCategory(this.dataset.category)">
-          ${categoryIcon(c.name)}
+      grid.innerHTML = getCategories().map(c => `
+        <button type="button" class="cat-btn ${activeCategory === c.name ? 'active' : ''}" data-category="${esc(c.name)}" aria-pressed="${activeCategory === c.name}" onclick="selectCategory(this.dataset.category)">
+          <span class="cat-count">${c.count} كتاب</span>
           <span class="cat-name">${esc(c.name)}</span>
-          <span class="cat-count">${c.count}</span>
+          <span class="cat-action">${activeCategory === c.name ? 'إغلاق القسم' : 'تصفح القسم'}<span class="cat-arrow" aria-hidden="true">↖</span></span>
         </button>
       `).join("");
     }
@@ -103,8 +98,8 @@
         return b.category === activeCategory;
       });
 
-      if (!filtered.length && activeCategory === "الكتب الحديثة" && !q) {
-        container.innerHTML = `<div class="prompt-box"><h2>الكتب الحديثة</h2><p>قريباً، ستُضاف كتب جديدة إلى هذا القسم.</p></div>`;
+      if (!filtered.length && ["الكتب الحديثة", "حصريات"].includes(activeCategory) && !q) {
+        container.innerHTML = `<div class="prompt-box"><h2>${esc(activeCategory)}</h2><p>لا توجد كتب في هذا القسم حالياً.</p></div>`;
         return;
       }
       if (!filtered.length) {
